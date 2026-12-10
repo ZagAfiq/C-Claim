@@ -1,0 +1,9 @@
+﻿"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+export default function Login() {
+  const router = useRouter();
+  const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  return <main className="login"><section className="login-story"><div className="brand"><span className="brand-mark">C</span>C-Claim</div><div><p className="eyebrow">COMPONENT CLAIM MANAGEMENT</p><h1>Every component.<br />Every month.<br /><em>A clearer picture.</em></h1><p>Bring your monthly entries, contract allocations and claim history together in one workspace.</p></div><small>Recorded usage · Traceable changes · Contract visibility</small></section><section className="login-form"><form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(""); const form = new FormData(e.currentTarget); try { const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(form)) }); const result = await response.json(); if (!response.ok) throw new Error(result.message); router.push("/dashboard"); router.refresh(); } catch (err) { setError(err instanceof Error ? err.message : "Sign-in failed"); setBusy(false); } }}><p className="eyebrow">WELCOME BACK</p><h2>Sign in to your workspace</h2><p className="muted">Use your C-Claim account to continue.</p><label>Email address<input name="email" type="email" autoComplete="username" required /></label><label>Password<input name="password" type="password" autoComplete="current-password" required /></label>{error && <p className="error" role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in →"}</button><p className="muted small">Access is managed by your administrator. A new installation requires an administrator account to be seeded first.</p></form></section></main>;
+}
+

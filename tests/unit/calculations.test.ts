@@ -1,0 +1,16 @@
+import { describe, it, expect } from "vitest";
+import { calculate, forecast, months, money, quantity, sum, quotaStatus } from "@/lib/calculations";
+import { bulkSchema } from "@/lib/validation";
+const claim = (replacement: number, dummy = 0, ber = 0, price: number | null = 80000, month = "2026-01") => ({ month, quantities: { replacement, dummy, ber }, unitPriceSnapshotSen: price, status: "SAVED" });
+describe("PRD indicative calculation rules", () => {
+  it("AT-01: 80 quota, 25 opening, 4+5 usage, RM800", () => { const result = calculate({ quota: 80, openingUsed: 25, claims: [claim(4, 5)] }); expect(result).toMatchObject({ recordedQty: 9, yearlyRecorded: 34, remainingQuota: 46, utilizationPct: 42.5, knownValueSen: 720000, incomplete: true, eligibleQty: null }); });
+  it("AT-02: retains excess usage without payable eligibility", () => { expect(calculate({ quota: 100, openingUsed: 95, claims: [claim(9)] })).toMatchObject({ yearlyRecorded: 104, remainingQuota: -4, overQuotaQty: 4, eligibleValueSen: null }); });
+  it("AT-03: zero quota utilization is N/A", () => { expect(calculate({ quota: 0, claims: [claim(2)] })).toMatchObject({ status: "OVER_QUOTA", utilizationPct: null, overQuotaQty: 2 }); });
+  it("AT-04: unknown prices are incomplete, not zero-valued", () => { expect(money(3, null)).toBeNull(); expect(calculate({ quota: 10, claims: [claim(3, 0, 0, null)] })).toMatchObject({ missingPrices: 1, incomplete: true }); });
+  it("AT-05: rejects blanks, decimals, negatives, invalid months and duplicate rows", () => { for (const value of [-1, 1.5, "", null]) expect(bulkSchema.safeParse({ contractId: "a".repeat(24), month: "2026-01", items: [{ componentId: "b".repeat(24), expectedVersion: 0, replacement: value, dummy: 0, ber: 0 }] }).success).toBe(false); expect(() => months("2026-13", "2027-01")).toThrow(); const item = { componentId: "b".repeat(24), expectedVersion: 0, replacement: 0, dummy: 0, ber: 0 }; expect(bulkSchema.safeParse({ contractId: "a".repeat(24), month: "2026-01", items: [item, item] }).success).toBe(false); });
+  it("AT-17: finalized windows include explicit zero-use months", () => { expect(forecast([15, 15, 15], 30).monthsRemaining).toBe(2); expect(forecast([15, 0, 15], 30).monthsRemaining).toBe(3); expect(forecast([15, 15], 30).monthsRemaining).toBeNull(); expect(forecast([0, 0, 0], 30).monthsRemaining).toBeNull(); });
+  it("AT-18: cancelled summaries do not aggregate", () => { expect(calculate({ quota: 10, claims: [{ ...claim(9), status: "CANCELLED" }] }).recordedQty).toBe(0); });
+  it("AT-19: adjusts effective quota without changing usage", () => { expect(calculate({ quota: sum([100, 20]), claims: [claim(90)] }).remainingQuota).toBe(30); });
+  it("detects product and sum overflow", () => { expect(() => money(Number.MAX_SAFE_INTEGER, 2)).toThrow(); expect(() => sum([Number.MAX_SAFE_INTEGER, 1])).toThrow(); expect(() => quantity({ replacement: -1, dummy: 0, ber: 0 })).toThrow(); });
+  it("covers every quota status and thresholds", () => { expect(quotaStatus(null, 0)).toBe("UNALLOCATED"); expect(quotaStatus(0, 0)).toBe("FULLY_USED"); expect(quotaStatus(10, 7)).toBe("AVAILABLE"); expect(quotaStatus(10, 8)).toBe("LOW_BALANCE"); expect(quotaStatus(10, 7, 60)).toBe("LOW_BALANCE"); });
+});

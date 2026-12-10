@@ -1,0 +1,2 @@
+import { defineConfig } from "@playwright/test";
+export default defineConfig({ testDir: "tests/e2e", timeout: 60000, workers: 1, use: { baseURL: "http://localhost:3100", headless: true, trace: "retain-on-failure", screenshot: "only-on-failure" }, webServer: { command: "node node_modules/tsx/dist/cli.mjs scripts/test-server.ts", url: "http://localhost:3100/login", timeout: 180000, reuseExistingServer: false } });
